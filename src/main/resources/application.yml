@@ -1,0 +1,79 @@
+spring:
+  application:
+    name: nomina-poc
+  datasource:
+    url: jdbc:h2:mem:nominadb;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update        # Dev (H2): Hibernate crea/actualiza tablas automáticamente
+    show-sql: false
+  flyway:
+    enabled: false            # Dev (H2): Flyway deshabilitado, ddl-auto se encarga
+  batch:
+    job:
+      enabled: false          # Los jobs se disparan por API, no al arrancar
+    jdbc:
+      initialize-schema: always   # Spring Batch gestiona sus propias tablas BATCH_*
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics, batch
+  endpoint:
+    health:
+      show-details: when-authorized
+
+app:
+  batch:
+    input-file: input/novedades_extra.csv
+    output-dir: output/
+    chunk-size: 100
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      externalClient:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 5
+  retry:
+    instances:
+      externalClient:
+        max-attempts: 3
+        wait-duration: 1s
+
+logging:
+  level:
+    root: INFO
+    com.gigha.nomina: DEBUG
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/nomina}
+    driver-class-name: org.postgresql.Driver
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: none          # NUNCA update en producción — Flyway gestiona migraciones
+  flyway:
+    enabled: true
+  batch:
+    jdbc:
+      initialize-schema: always
+  h2:
+    console:
+      enabled: false
